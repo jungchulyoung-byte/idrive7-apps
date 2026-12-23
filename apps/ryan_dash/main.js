@@ -160,7 +160,7 @@ mgu.run({
         };
 
         /* ---------- live data ---------- */
-        const live = {}, peak = {}, demoPeak = {}, hist = { coolant: [], oil: [], gearbox: [], egs: [], ambient: [], iat: [], battery: [], hpfp: [], lpfp: [], iatRise: [], timing: [],
+        const live = {}, peak = {}, demoPeak = {}, hist = { coolant: [], oil: [], gearbox: [], egs: [], ambient: [], iat: [], battery: [], fuelQ: [], oilP: [], hpfp: [], lpfp: [], iatRise: [], timing: [],
             boostTarget: [], boostActual: [], loadTarget: [], loadActual: [] };
         /*
          * Peak hold: a peak follows new highs, and "peakHold" s after it was last raised it drops back
@@ -705,22 +705,27 @@ mgu.run({
         /** Page opened: don't wait for the slow timer. */
         const kickFuel = () => { if (!fuelBusy && Date.now() - fuelLast > 600) { clearTimeout(fuelTimer); fuelTimer = setTimeout(pollFuel, 0); } };
 
-        /* Battery voltage (OBD PID 0x42): a small independent poll every 5 s, kept off the fuel poller so it never
-         * competes with it. Gentle on purpose - the value barely moves. */
-        let batTimer = null, batFail = 0;
-        async function pollBattery() {
+        /* Extra My Dash values (battery, oil pressure, fuel quality): a small independent poll, kept off the fuel
+         * poller so it never competes with it. Gentle on purpose - each backs off for 30 s after 3 failures. */
+        let batTimer = null; const exFail = {};
+        async function readExtra(liveKey, rdName, cfg) {
+            if (!link.available || !(cfg || []).length) return;
+            if ((exFail[rdName] || 0) >= 3 && Date.now() % 30000 >= 5000) return;   // backed off: retry once per 30 s
             try {
-                if (link.available && (dme.battery || []).length) {
-                    if (batFail < 3 || Date.now() % 30000 < 5000) {
-                        const v = await rd.value('battery', dme.battery);
-                        if (v !== null) { put('battery', v); batFail = 0; }
-                        else batFail++;
-                    }
-                }
-            } catch (e) { log.warn('battery poll: ' + e); }
-            batTimer = setTimeout(pollBattery, 5000);
+                const v = await rd.value(rdName, cfg);
+                if (v !== null) { put(liveKey, v); exFail[rdName] = 0; }
+                else exFail[rdName] = (exFail[rdName] || 0) + 1;
+            } catch (e) { log.warn(rdName + ' poll: ' + e); }
         }
-        batTimer = setTimeout(pollBattery, 2000);
+        let exTick = 0;
+        async function pollExtras() {
+            await readExtra('battery', 'battery', dme.battery);
+            await readExtra('oilP', 'oilPressure', dme.oilPressure);
+            if (exTick % 3 === 0) await readExtra('fuelQ', 'fuelQuality', dme.fuelQuality);   // ~15 s; it barely moves
+            exTick++;
+            batTimer = setTimeout(pollExtras, 5000);
+        }
+        batTimer = setTimeout(pollExtras, 2000);
         /** Why a fuel value is missing, for its tile. */
         function fuelWhy(k) {
             if (!link.p) return 'no diagnostic link';
@@ -957,13 +962,18 @@ mgu.run({
                 sub: d[k] == null ? why(k) : mm(hist[k], T, 0),
             });
             const batV = G.isNum(d.battery) ? d.battery : null;
+            const noLink = link.available ? 'reading…' : 'no diagnostic link';
             drawTiles(cv, t, [
                 tempTile('coolant', 'Coolant', [{ from: T(112), to: 999, color: 'crit' }, { from: -99, to: T(60), color: 'cold' }]),
                 tempTile('oil', 'Engine oil', [{ from: T(settings.get('oilWarn')), to: 999, color: 'crit' }, { from: -99, to: T(70), color: 'cold', tintOnly: true }]),
                 tempTile('iat', 'Intake air (IAT)', [{ from: T(50), to: T(65), color: 'warn' }, { from: T(65), to: 999, color: 'crit' }]),
                 { label: 'Battery', value: batV, unit: 'V', decimals: 2, history: hist.battery,
                     zones: [{ from: -99, to: 11.8, color: 'crit' }, { from: 11.8, to: 12.4, color: 'warn' }],
-                    sub: batV == null ? (link.available ? 'reading…' : 'no diagnostic link') : mm(hist.battery, (x) => x, 2) },
+                    sub: batV == null ? noLink : mm(hist.battery, (x) => x, 2) },
+                { label: 'Fuel quality', value: G.isNum(d.fuelQ) ? d.fuelQ : null, unit: 'RON', decimals: 1, history: hist.fuelQ,
+                    sub: G.isNum(d.fuelQ) ? mm(hist.fuelQ, (x) => x, 1) : noLink },
+                { label: 'Oil pressure', value: G.isNum(d.oilP) ? P(d.oilP) : null, unit: pU(), decimals: 2, history: hist.oilP.map(P),
+                    sub: G.isNum(d.oilP) ? mm(hist.oilP, P, 2) : noLink },
             ]);
         }
 

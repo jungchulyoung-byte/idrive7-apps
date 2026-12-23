@@ -8,7 +8,7 @@
       "description": "实时显示发动机、温度、进气、燃油、点火、轮胎和底盘数据。"
     }
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "vendor": "custom",
   "loggingId": "RYND",
   "iconGlyph": "gauge",
@@ -79,7 +79,7 @@
     {
       "name": "MAIN",
       "kind": "canvas",
-      "title": "M Vitals",
+      "title": "Ryan Dash",
       "buttons": [
         [
           "BTN_PAGE",
@@ -875,6 +875,13 @@
       "ecu": 18,
       "battery": [
         { "obd": "42", "bytes": 2, "at": 0, "factor": 0.001, "offset": 0, "min": 6, "max": 18, "note": "OBD PID 0x42 control module (battery) voltage, (A*256+B)/1000 V" }
+      ],
+      "fuelQuality": [
+        { "did": "5776", "bytes": 1, "at": 0, "factor": -0.02745, "offset": 98, "min": 85, "max": 103, "note": "RON adapted; live_data lin[98,-7] assuming raw/255 -> factor -7/255. Good fuel ~98." }
+      ],
+      "oilPressure": [
+        { "did": "586F", "bytes": 2, "at": 0, "factor": 0.001, "offset": 0, "min": 0, "max": 15, "note": "FIRST GUESS (raw as mbar/hPa -> bar). CALIBRATE on car: engine off should read ~1.0 bar." },
+        { "did": "4436", "bytes": 2, "at": 0, "factor": 0.001, "offset": 0, "min": 0, "max": 15, "note": "absolute oil pressure, same first-guess scaling" }
       ],
       "iat": [
         {
