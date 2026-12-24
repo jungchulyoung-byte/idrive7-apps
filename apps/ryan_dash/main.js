@@ -953,48 +953,30 @@ mgu.run({
 
         /** My Dash: Engine-page style layout - RPM tach + gear, with battery/fuel tiles and oil/coolant bars. */
         function drawMyDash(cv, t, d) {
-            fuelSeen = Date.now(); kickFuel();   // keep oil / coolant fresh while this page is on screen
-            const unit = tU();
-            const room = G.pageBottom(cv) - G.BOTTOM, half = Math.round(room / 2);
+            fuelSeen = Date.now(); kickFuel();          // keep the fuel group (fuel quality) polled while shown
             const batV = G.isNum(d.battery) ? d.battery : null;
             const fuelV = G.isNum(d.fuelQ) ? d.fuelQ : null;
             const noLink = link.available ? 'reading…' : 'no diagnostic link';
-            const pk = usingDemo() ? demoPeak : peak;
-            raise(pk, 'rpm', d.rpm);
 
-            // RPM tach (left top). This engine's red zone is 6000-7000, so the scale ends at 7000 and 6000-7000 is red.
-            G.segBar(cv, t, 24, G.TOP, 1062, 226 + half, {
-                label: 'Engine speed', value: d.rpm, unit: 'rpm', decimals: 0, min: 0, max: 7000, step: 500,
-                scale: { every: 1000, div: 1000 }, ramp: 'hot', limit: 6000,
-                marks: [{ value: 6000, color: 'crit' }], zones: [{ from: 6000, to: 7000, color: 'crit' }],
-                peak: settings.get('peaks') ? pk.rpm : null,
-            });
+            // Tyre pressures with the top-down car graphic (left, full height). RPM / oil / coolant now live on the cluster.
+            drawTyres(cv, t, 24, G.TOP, 912, G.BOTTOM - G.TOP, d);
 
-            // Battery + Fuel quality (left bottom) - the same big-number tile design as before.
-            const lbY = G.TOP + 242 + half, lbH = 226 - half, lbW = (1062 - 16) / 2;
-            G.stat(cv, t, 24, lbY, lbW, lbH, { label: 'Battery', value: batV, unit: 'V', decimals: 2, history: hist.battery,
-                zones: [{ from: -99, to: 11.8, color: 'crit' }, { from: 11.8, to: 12.4, color: 'warn' }],
-                sub: batV == null ? noLink : mm(hist.battery, (x) => x, 2) });
-            G.stat(cv, t, 24 + lbW + 16, lbY, lbW, lbH, { label: 'Fuel quality', value: fuelV, unit: 'RON', decimals: 1, history: hist.fuelQ,
-                sub: fuelV == null ? noLink : mm(hist.fuelQ, (x) => x, 1) });
-
-            // Gear only (right top), big, like the Engine page's card but without the speed.
+            // Right column: Gear, Battery, Fuel quality (three stacked tiles; the bottom one grows into the room below).
+            const colX = 952, colW = 1576 - colX, gap = 16, tileH = Math.round(((G.BOTTOM - G.TOP) - 2 * gap) / 3);
             (function gearCard(x, y, w, h) {
                 G.panel(cv, t, x, y, w, h, 'Gear');
-                const gr = gearText(d), gz = Math.min(150, h * 0.82), cy = y + Math.round(h * 0.5) + Math.round(gz * 0.34);
+                const gr = gearText(d), gz = Math.min(130, h * 0.78), cy = y + Math.round(h * 0.5) + Math.round(gz * 0.34);
                 if (gr) {
                     const col = gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : t.text;
                     cv.text(gr.letter + (gr.num || ''), x + w / 2, cy, gz, col, { align: 'center', font: 'gear' });
                     if (gr.est) cv.text('Est.', x + w - 20, y + 36, 22, t.dim, { align: 'right', font: 'bold' });
                 } else cv.text('--', x + w / 2, cy, gz, t.dim, { align: 'center', font: 'num' });
-            })(1110, G.TOP, 466, 190);
-
-            // Oil temp + Coolant temp (right bottom) - the Power/Torque bar design.
-            const rbY = 272 + half, rbGap = 132 + room - half;
-            G.bar(cv, t, 1110, rbY, 466, 92, { label: 'Engine oil', value: T(d.oil), unit, decimals: 0, min: 0, max: T(150), ramp: 'hot',
-                zones: [{ from: T(settings.get('oilWarn') || 120), to: T(150), color: 'crit' }] });
-            G.bar(cv, t, 1110, rbY + rbGap, 466, 92, { label: 'Coolant', value: T(d.coolant), unit, decimals: 0, min: 0, max: T(130), ramp: 'hot',
-                zones: [{ from: T(110), to: T(130), color: 'crit' }] });
+            })(colX, G.TOP, colW, tileH);
+            G.stat(cv, t, colX, G.TOP + tileH + gap, colW, tileH, { label: 'Battery', value: batV, unit: 'V', decimals: 2, history: hist.battery,
+                zones: [{ from: -99, to: 11.8, color: 'crit' }, { from: 11.8, to: 12.4, color: 'warn' }],
+                sub: batV == null ? noLink : mm(hist.battery, (x) => x, 2) });
+            G.stat(cv, t, colX, G.TOP + 2 * (tileH + gap), colW, tileH, { label: 'Fuel quality', value: fuelV, unit: 'RON', decimals: 1, history: hist.fuelQ,
+                sub: fuelV == null ? noLink : mm(hist.fuelQ, (x) => x, 1) });
         }
 
         function drawThermal(cv, t, d) {
