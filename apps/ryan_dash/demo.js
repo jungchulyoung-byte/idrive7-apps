@@ -23,6 +23,7 @@ class Demo {
             boostTarget: Math.max(0, pull * 1.75 - 0.1), boostActual: Math.max(0, pull * 1.7 - 0.15 + 0.05 * Math.sin(t * 3)),
             loadTarget: 18 + pull * 150, loadActual: 17 + pull * 146 + 3 * Math.sin(t * 2), misfire: [0, 0, t > 30 ? 1 : 0, 0, 0, 0],
             gLat: corner * (cyc > 12 ? 1.05 : 0.25), gLong: cyc < 9 ? 0.45 * pull : cyc < 12 ? -0.95 : 0.05 * Math.sin(t),
+            battery: 14.1 + 0.1 * Math.sin(t / 5), fuelQ: 97 + 0.3 * Math.sin(t / 9),
             splitRear: 62 + 25 * pull, gear: gear + 1, gearMode: pull > 0.9 ? 'S' : 'D',
             // synthetic TPMS / RDC sensor details, so the Chassis page can be previewed without the car.
             // No diagnostic polling is done in demo mode: these ids / battery life percentages are fixed.

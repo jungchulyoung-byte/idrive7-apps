@@ -1014,22 +1014,25 @@ mgu.run({
             // Tyre pressures with the top-down car graphic (left, full height). RPM / oil / coolant now live on the cluster.
             drawTyres(cv, t, 24, G.TOP, 912, G.BOTTOM - G.TOP, d);
 
-            // Right column: Gear, Battery, Fuel quality (three stacked tiles; the bottom one grows into the room below).
-            const colX = 952, colW = 1576 - colX, gap = 16, tileH = Math.round(((G.BOTTOM - G.TOP) - 2 * gap) / 3);
+            // Right column: a tall Gear card, with Battery and Fuel quality side by side below it.
+            const colX = 952, colW = 1576 - colX, gap = 16, tileH = 190, gearH = G.BOTTOM - G.TOP - gap - tileH;
+            const halfW = (colW - gap) / 2, rowY = G.TOP + gearH + gap;
+            // half-width tiles: only min / max fits under the value
+            const lohi = (a, n) => { const v = a.filter(G.isNum); return v.length ? 'min ' + G.fmt(Math.min(...v), n) + '  max ' + G.fmt(Math.max(...v), n) : ''; };
             (function gearCard(x, y, w, h) {
                 G.panel(cv, t, x, y, w, h, 'Gear');
-                const gr = gearText(d), gz = Math.min(130, h * 0.78), cy = y + Math.round(h * 0.5) + Math.round(gz * 0.34);
+                const gr = gearText(d), gz = Math.min(230, h * 0.8), cy = y + Math.round(h * 0.54) + Math.round(gz * 0.34);
                 if (gr) {
                     const col = gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : t.text;
                     cv.text(gr.letter + (gr.num || ''), x + w / 2, cy, gz, col, { align: 'center', font: 'gear' });
                     if (gr.est) cv.text('Est.', x + w - 20, y + 36, 22, t.dim, { align: 'right', font: 'bold' });
                 } else cv.text('--', x + w / 2, cy, gz, t.dim, { align: 'center', font: 'num' });
-            })(colX, G.TOP, colW, tileH);
-            G.stat(cv, t, colX, G.TOP + tileH + gap, colW, tileH, { label: 'Battery', value: batV, unit: 'V', decimals: 2, history: hist.battery,
+            })(colX, G.TOP, colW, gearH);
+            G.stat(cv, t, colX, rowY, halfW, tileH, { label: 'Battery', size: 72, value: batV, unit: 'V', decimals: 2, history: hist.battery,
                 zones: [{ from: -99, to: 11.8, color: 'crit' }, { from: 11.8, to: 12.4, color: 'warn' }],
-                sub: batV == null ? noLink : mm(hist.battery, (x) => x, 2) });
-            G.stat(cv, t, colX, G.TOP + 2 * (tileH + gap), colW, tileH, { label: 'Fuel quality', value: fuelV, unit: 'RON', decimals: 1, history: hist.fuelQ,
-                sub: fuelV == null ? noLink : mm(hist.fuelQ, (x) => x, 1) });
+                sub: batV == null ? noLink : lohi(hist.battery, 2) });
+            G.stat(cv, t, colX + halfW + gap, rowY, halfW, tileH, { label: 'Fuel quality', size: 72, value: fuelV, unit: 'RON', decimals: 1, history: hist.fuelQ,
+                sub: fuelV == null ? noLink : lohi(hist.fuelQ, 1) });
         }
 
         function drawThermal(cv, t, d) {
