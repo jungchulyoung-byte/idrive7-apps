@@ -22,6 +22,7 @@ const { watchCondition } = require('./kit/condition');
 
 const W = 1600, H = 520;
 const HIST_SEC = 300;
+const GEAR_COUNT = 8;      // the 8-speed automatic; a higher gear adds its bar
 /*
  * Plausible ranges (deg C / bar). A value outside is the car's "no data" marker or a field this
  * car fills differently (a tyre at 255 deg C, a pressure of 0): shown as no data, never drawn.
@@ -312,6 +313,23 @@ mgu.run({
             return { letter, num: String(g), est };
         }
 
+        /** Around the gear: the theme's stripes, dim, on both sides, and a bar for each gear with the current one lit. */
+        function gearDeco(cv, t, x, y, w, h, gr) {
+            const slant = (sx, sy, sw, sh, k, c) => cv.quad([[sx + k, sy], [sx + sw + k, sy], [sx + sw, sy + sh], [sx, sy + sh]], c);
+            const mid = x + w / 2;
+            for (let i = 0; i < 9; i++) {
+                const c = withAlpha(t.stripes[Math.floor(i * t.stripes.length / 9)], 0.48 - i * 0.045), o = 190 + i * 25;
+                slant(mid + o, y + 62, 13, h - 132, 26, c);
+                slant(mid - o - 39, y + 62, 13, h - 132, 26, c);
+            }
+            const cur = gr && gr.letter !== 'R' ? Number(gr.num) || 0 : 0, n = Math.max(GEAR_COUNT, cur), step = 656 / n, x0 = mid - 332, by = y + h - 46;
+            for (let i = 1; i <= n; i++) {
+                const bx = x0 + (i - 1) * step, now = i === cur;
+                slant(bx, by, step - 18, 14, 10, now ? (gr.letter === 'M' ? t.crit : t.sel || t.accent) : i < cur ? withAlpha(t.text, 0.55) : t.track);
+                cv.text(String(i), bx + (step - 8) / 2, by + 36, 20, now ? t.text : t.dim, { align: 'center', font: 'bold' });
+            }
+        }
+
         /** The page: tyres on the left, the gear over battery voltage / charge / health and fuel quality on the right. */
         function drawMyDash(cv, t, d) {
             seenNow();
@@ -329,7 +347,8 @@ mgu.run({
             const tile = (i, value, g) => G.stat(cv, t, colX + i * (tileW + gap), rowY, tileW, tileH, Object.assign({ size: 62, value }, g, { sub: value == null ? noLink : g.sub }));
             (function gearCard(x, y, w, h) {
                 G.panel(cv, t, x, y, w, h, 'Gear');
-                const gr = gearText(d), gz = Math.min(230, h * 0.8), cy = y + Math.round(h * 0.54) + Math.round(gz * 0.34);
+                const gr = gearText(d), gz = 185, cy = y + Math.round(h * 0.45) + Math.round(gz * 0.34);
+                gearDeco(cv, t, x, y, w, h, gr);
                 if (gr) {
                     const col = gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : t.text;
                     cv.text(gr.letter + (gr.num || ''), x + w / 2, cy, gz, col, { align: 'center', font: 'gear' });

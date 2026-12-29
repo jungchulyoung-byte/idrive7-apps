@@ -51,6 +51,7 @@ const check = (name, ok, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 
     const off = await phase('ignition off, shown', 3, true, 6000), away = await phase('ignition on, not shown', 8, false, 11000), on = await phase('ignition on, shown, just opened', 8, true, 11000, true), later = await phase('the 20 s after that', 8, true, 20000, true);
     if (other) process.exit(0);
     const none = (c) => !Object.keys(c).length, only = (c) => Object.keys(c).every((k) => ['battery', 'batterySoc', 'batterySoh', 'fuelQuality', 'tyre sensor'].indexOf(k) >= 0);
+    check('eight gear bars', ['1', '2', '3', '4', '5', '6', '7', '8'].every((x) => texts.indexOf(x) >= 0), texts.join('|'));
     check('nothing asked with the ignition off', none(off), JSON.stringify(off)); check('nothing asked while the page is not shown', none(away), JSON.stringify(away));
     check('only what the page shows', only(on) && only(later), JSON.stringify([on, later]));
     check('battery and all tyre sensors soon after opening', on.battery >= 2 && on['tyre sensor'] >= 6 && on.fuelQuality === 1 && on.batterySoc === 1 && on.batterySoh === 1, JSON.stringify(on));
